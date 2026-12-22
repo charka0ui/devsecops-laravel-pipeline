@@ -1,4 +1,6 @@
-# Pipeline DevSecOps : chaque push / pull request passe par 5 contrôles de sécurité.
+# Pipeline DevSecOps : chaque push / pull request passe par 5 contrôles de sécurité
+# (secrets, SAST, dépendances, conteneur, DAST) et produit une nomenclature
+# logicielle (SBOM CycloneDX) inventoriant tout ce que l'application embarque.
 # Bonnes pratiques de chaîne d'approvisionnement appliquées au pipeline lui-même :
 #   - actions GitHub épinglées sur un SHA de commit (immuable) et non sur un tag
 #     (cf. compromission de trivy-action en mars 2026, CVE-2026-33634 : 76 tags réécrits) ;
@@ -144,6 +146,57 @@ jobs:
         run: |
           echo "::error::Dépendances vulnérables détectées (ex. laravel/framework 10.48.22 -> CVE-2024-52301)."
           exit 1
+
+  # ---------------------------------------------------------------------------
+  sbom:
+    name: "6 · SBOM (CycloneDX)"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: "8.2"
+          tools: composer:v2
+
+      - name: Installer les dépendances (nécessaires pour inventorier l'arbre complet)
+        run: composer install --no-interaction --no-scripts --prefer-dist
+
+      - name: Installer Trivy (version fixe + vérification SHA-256)
+        run: |
+          curl -sSfL -o trivy.tgz \
+            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "${TRIVY_SHA256}  trivy.tgz" | sha256sum -c -
+          tar -xzf trivy.tgz trivy && sudo mv trivy /usr/local/bin/
+
+      - name: Générer la nomenclature logicielle (CycloneDX)
+        run: trivy fs --format cyclonedx --output sbom.cdx.json .
+
+      - name: Valider le fichier et compter les composants
+        run: |
+          # Un SBOM vide ou mal formé passerait inaperçu : on échoue explicitement.
+          jq -e 'type == "object" and .bomFormat == "CycloneDX"' sbom.cdx.json > /dev/null \
+            || { echo "::error::sbom.cdx.json absent, vide ou JSON invalide."; exit 1; }
+          COUNT=$(jq '.components | length' sbom.cdx.json)
+          echo "Composants inventoriés : ${COUNT}"
+          [ "${COUNT}" -gt 0 ] || { echo "::error::SBOM sans aucun composant."; exit 1; }
+          {
+            echo "### SBOM CycloneDX"
+            echo ""
+            echo "**${COUNT} composants** inventoriés (format CycloneDX, artefact \`sbom-cyclonedx\`)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publier le SBOM comme artefact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-cyclonedx
+          path: sbom.cdx.json
+          if-no-files-found: error
+
+      - name: Analyser le SBOM (même politique de blocage que les autres étapes)
+        run: trivy sbom --severity HIGH,CRITICAL --exit-code 1 sbom.cdx.json
 
   # ---------------------------------------------------------------------------
   container:
