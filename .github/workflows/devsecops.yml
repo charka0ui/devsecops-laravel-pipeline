@@ -121,17 +121,31 @@ jobs:
           echo "${TRIVY_SHA256}  trivy.tgz" | sha256sum -c -
           tar -xzf trivy.tgz trivy && sudo mv trivy /usr/local/bin/
 
-      - name: composer audit (base d'avis de sécurité Packagist / GitHub)
+      # composer audit n'offre pas de seuil de sévérité : il échoue sur le
+      # moindre avis, y compris LOW. Il sert donc d'inventaire complet des avis
+      # (publié dans le résumé du job) et non de barrière. La barrière, c'est
+      # Trivy ci-dessous, qui filtre explicitement sur HIGH/CRITICAL et dont les
+      # exceptions sont datées dans .trivyignore.yaml. Choix documenté dans
+      # docs/DESIGN.md et docs/EXCEPTIONS.md.
+      - name: composer audit — inventaire complet des avis (informatif)
         id: audit
         continue-on-error: true
-        run: composer audit --format=plain
+        run: |
+          composer audit --format=plain | tee audit.txt
+          {
+            echo "### composer audit — inventaire des avis"
+            echo ""
+            echo '```'
+            cat audit.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Trivy — vulnérabilités des dépendances (composer.lock)
         id: trivyfs
         continue-on-error: true
         run: |
-          trivy fs --scanners vuln --severity HIGH,CRITICAL --format sarif --output trivy-deps.sarif .
-          trivy fs --scanners vuln --severity HIGH,CRITICAL --exit-code 1 .
+          trivy fs --scanners vuln --severity HIGH,CRITICAL --ignorefile .trivyignore.yaml --format sarif --output trivy-deps.sarif .
+          trivy fs --scanners vuln --severity HIGH,CRITICAL --ignorefile .trivyignore.yaml --exit-code 1 .
 
       - name: Publier les résultats (onglet Security)
         if: always()
@@ -142,9 +156,9 @@ jobs:
           category: trivy-dependencies
 
       - name: Verdict
-        if: steps.audit.outcome == 'failure' || steps.trivyfs.outcome == 'failure'
+        if: steps.trivyfs.outcome == 'failure'
         run: |
-          echo "::error::Dépendances vulnérables détectées (ex. laravel/framework 10.48.22 -> CVE-2024-52301)."
+          echo "::error::Dépendances vulnérables HIGH/CRITICAL sans exception datée (voir docs/EXCEPTIONS.md)."
           exit 1
 
   # ---------------------------------------------------------------------------
@@ -196,7 +210,7 @@ jobs:
           if-no-files-found: error
 
       - name: Analyser le SBOM (même politique de blocage que les autres étapes)
-        run: trivy sbom --severity HIGH,CRITICAL --exit-code 1 sbom.cdx.json
+        run: trivy sbom --severity HIGH,CRITICAL --ignorefile .trivyignore.yaml --exit-code 1 sbom.cdx.json
 
   # ---------------------------------------------------------------------------
   container:
@@ -227,8 +241,8 @@ jobs:
         id: image
         continue-on-error: true
         run: |
-          trivy image --severity HIGH,CRITICAL --ignore-unfixed --format sarif --output trivy-image.sarif techshop:${{ github.sha }}
-          trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 techshop:${{ github.sha }}
+          trivy image --severity HIGH,CRITICAL --ignore-unfixed --ignorefile .trivyignore.yaml --format sarif --output trivy-image.sarif techshop:${{ github.sha }}
+          trivy image --severity HIGH,CRITICAL --ignore-unfixed --ignorefile .trivyignore.yaml --exit-code 1 techshop:${{ github.sha }}
 
       - name: Publier les résultats (onglet Security)
         if: always()
