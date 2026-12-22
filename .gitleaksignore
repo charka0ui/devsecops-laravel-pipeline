@@ -1,0 +1,41 @@
+# .gitleaksignore — empreintes de fuites connues, traitées et acceptées.
+#
+# Format d'une empreinte : <commit>:<fichier>:<règle>:<ligne>
+#
+# Pourquoi ce fichier existe
+# --------------------------
+# Supprimer un secret du répertoire de travail ne le retire pas de l'historique
+# git : il reste lisible dans l'ancien commit (`git show <commit>:<fichier>`).
+# Gitleaks est lancé avec `fetch-depth: 0` précisément pour le rappeler, donc il
+# continuera à signaler ces quatre occurrences après la correction.
+#
+# Traitement appliqué (phase 2)
+# -----------------------------
+# 1. Rotation : les valeurs ci-dessous ne sont plus valides nulle part. Elles
+#    étaient factices dès l'origine (projet pédagogique), mais la procédure est
+#    la même en production : on révoque et on régénère AVANT de nettoyer le code,
+#    car entre les deux le secret est déjà considéré comme divulgué.
+# 2. Retrait : `.env` n'est plus suivi par git et `.gitignore` le couvre de
+#    nouveau ; `public/js/app-config.js` ne contient plus que de la
+#    configuration publique.
+# 3. Acceptation documentée : les empreintes historiques sont listées ici, une
+#    par une, plutôt que d'ignorer un chemin ou une règle entière. Un nouveau
+#    secret dans `.env` ou dans ce fichier JS serait donc toujours détecté.
+#
+# Pourquoi l'historique n'est pas réécrit
+# ---------------------------------------
+# `git filter-repo` supprimerait réellement ces chaînes des anciens commits.
+# Ce n'est volontairement pas fait ici : la branche `vulnerable` doit rester
+# intacte pour servir de démonstration, et une réécriture casserait tous les
+# clones et forks existants. En production, avec des secrets réels, la rotation
+# reste la mesure qui compte — la réécriture ne fait que limiter la casse après
+# coup, puisqu'on ne peut pas savoir qui a déjà cloné le dépôt.
+
+# .env — MAIL_PASSWORD (commit initial)
+88799f2f66bef8c9f1fd9587388d994a787a6281:.env:generic-api-key:22
+# .env — PAYMENT_GATEWAY_SECRET (commit initial)
+88799f2f66bef8c9f1fd9587388d994a787a6281:.env:generic-api-key:24
+# public/js/app-config.js — storage_api_key (commit initial)
+88799f2f66bef8c9f1fd9587388d994a787a6281:public/js/app-config.js:generic-api-key:9
+# public/js/app-config.js — maps_api_key (commit initial)
+88799f2f66bef8c9f1fd9587388d994a787a6281:public/js/app-config.js:generic-api-key:10

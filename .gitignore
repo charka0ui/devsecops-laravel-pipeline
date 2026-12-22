@@ -5,7 +5,7 @@
 /public/storage
 /storage/*.key
 /vendor
-# .env   <-- VULN-03 : la ligne ignorant .env a été retirée volontairement (le fichier est commité)
+.env
 .env.backup
 .env.production
 .phpunit.result.cache
