@@ -60,9 +60,16 @@ rules:
     metadata:
       cwe: "CWE-489: Active Debug Code"
       owasp: "A05:2021 - Security Misconfiguration"
+    # Phase 2 : la portée a été ÉLARGIE, pas affaiblie. Le `.env` d'origine a été
+    # retiré du dépôt ; sans cet élargissement la règle n'aurait plus rien à
+    # analyser et la correction se résumerait à faire disparaître la cible.
+    # Elle couvre maintenant .env.example et tout autre fichier .env.<suffixe>,
+    # qui sont eux commités et servent de modèle aux déploiements.
     paths:
       include:
         - ".env"
+        - ".env.*"
+        - "*.env"
     pattern-regex: '(?m)^APP_DEBUG\s*=\s*true'
 
   - id: frontend-hardcoded-secret
