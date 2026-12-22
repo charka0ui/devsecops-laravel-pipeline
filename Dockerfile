@@ -17,6 +17,14 @@ RUN composer install --no-dev --no-interaction --no-scripts --prefer-dist --igno
 #     distance dans l'application ne donne plus les droits root du conteneur,
 #     et une évasion vers l'hôte devient nettement plus difficile.
 FROM php:8.2-cli-alpine
+
+# Les paquets système de l'image de base prennent du retard sur les correctifs
+# Alpine entre deux publications de php:8.2-cli-alpine. Exemple rencontré ici :
+# busybox 1.38.0-r9 était livré alors que le correctif de CVE-2026-124747
+# (dépassement de tampon dans wget) existait déjà en 1.38.0-r12.
+# On applique donc les mises à jour de sécurité au moment de la construction.
+RUN apk --no-cache upgrade
+
 WORKDIR /var/www/html
 
 COPY . .

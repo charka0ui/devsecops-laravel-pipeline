@@ -175,6 +175,35 @@ l'application ne peut pas réécrire le code pour obtenir de la persistance.
 `HEALTHCHECK` a été ajouté : utile en exploitation, et attendu par les contrôles
 de bonne configuration de conteneur.
 
+### `apk upgrade` à la construction, et pourquoi ce cas diffère du précédent
+
+La première exécution du pipeline sur l'image Alpine a remonté trois paquets
+touchés par **CVE-2026-124747** (dépassement de tampon dans le `wget` de
+busybox) : `busybox`, `busybox-binsh` et `ssl_client`, en 1.38.0-r9.
+
+Le correctif existait déjà, en 1.38.0-r12. L'image `php:8.2-cli-alpine` avait
+simplement été publiée avant que le paquet corrigé n'arrive dans le dépôt
+Alpine — un décalage normal entre deux publications amont.
+
+Le contraste avec les avis Laravel est l'essentiel à retenir :
+
+| | Avis Laravel | CVE-2026-124747 |
+|---|---|---|
+| Correctif disponible ? | Non, et jamais (branche 10.x en fin de vie) | Oui, déjà publié |
+| Traitement | Acceptation datée, documentée | **Correction** |
+
+Un registre d'exceptions ne sert qu'aux cas sans correctif. Dès qu'un correctif
+existe, on corrige — y compris quand c'est l'image de base qui est en retard.
+`RUN apk --no-cache upgrade` applique les mises à jour de sécurité au moment de
+la construction.
+
+Contrepartie assumée : les versions des paquets système ne sont plus figées par
+le `FROM`, donc deux constructions à deux dates peuvent différer. C'est le bon
+arbitrage ici : la reproductibilité d'un livrable vient de l'empreinte de
+l'image publiée, pas du gel de paquets vulnérables. Pour un besoin de
+reproductibilité stricte, on épinglerait l'image de base par digest et on
+reconstruirait à chaque mise à jour de sécurité.
+
 ---
 
 ## 9. SBOM — nomenclature logicielle

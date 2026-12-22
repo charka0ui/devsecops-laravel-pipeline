@@ -136,7 +136,7 @@ Le raisonnement derrière chaque choix — et ce qui a été écarté — est d�
 | **VULN-05** | 3 secrets dans `public/js/app-config.js` | fichier réduit à de la configuration publique |
 | **VULN-06** | `response()->download(storage_path('app/public/' . $file))` | `basename()` + liste blanche + `Storage::disk('public')->download()` |
 | **VULN-07** | `laravel/framework 10.48.22` | `^10.48.23` (correctif CVE-2024-52301) |
-| **VULN-08** | `FROM php:8.2-cli`, aucun `USER` | `php:8.2-cli-alpine`, `USER www-data`, écriture limitée à `storage/`, `bootstrap/cache/`, `database/` |
+| **VULN-08** | `FROM php:8.2-cli`, aucun `USER` | `php:8.2-cli-alpine` + `apk upgrade` à la construction, `USER www-data`, écriture limitée à `storage/`, `bootstrap/cache/`, `database/` |
 
 ### Ce que la correction a appris
 
@@ -171,6 +171,11 @@ cesse de les ignorer et le pipeline redevient rouge de lui-même.
 La remédiation réelle est la migration vers Laravel 13 — phase 3, prévue en
 janvier 2027. Elle implique aussi PHP 8.2 → 8.4 et la restructuration du
 squelette introduite par Laravel 11.
+
+À l'inverse, le scan de l'image a remonté **CVE-2026-124747** (busybox) pour
+laquelle un correctif Alpine existait déjà : celle-là a été **corrigée**, par un
+`apk --no-cache upgrade` à la construction, et non acceptée. Un registre
+d'exceptions ne sert qu'aux cas où aucun correctif n'existe.
 
 > Rien n'a été mis en sourdine en bloc. Baisser le seuil à CRITICAL, ou ignorer
 > le paquet en entier, aurait masqué du même coup tous les futurs avis HIGH.
