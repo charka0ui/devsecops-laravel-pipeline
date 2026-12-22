@@ -5,13 +5,28 @@ namespace App\Http\Controllers;
 use App\Models\Product;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 /**
- * ⚠️ Contrôleur en cours de correction (phase 2).
- * Les failles restantes sont numérotées VULN-xx et documentées dans le README.
+ * Contrôleur de la boutique TechShop.
+ *
+ * Version corrigée (phase 2). La version volontairement vulnérable, avec ses
+ * failles numérotées VULN-01 à VULN-08, reste consultable sur la branche
+ * `vulnerable` et sert de point de comparaison dans le README.
  */
 class ShopController extends Controller
 {
+    /**
+     * Fichiers que la route /download est autorisée à servir.
+     *
+     * Liste blanche volontairement explicite : tout ce qui n'y figure pas est
+     * refusé. Une liste noire ("interdire ..", "interdire /etc") serait
+     * contournable par encodage ou par un chemin inattendu.
+     */
+    private const DOWNLOADABLE_FILES = [
+        'catalogue.txt',
+    ];
+
     public function index()
     {
         return view('shop.index', [
@@ -45,10 +60,18 @@ class ShopController extends Controller
 
     public function download(Request $request)
     {
-        $file = $request->query('file', 'catalogue.txt');
+        $requested = (string) $request->query('file', 'catalogue.txt');
 
-        // VULN-06 : path traversal — aucun contrôle sur le nom du fichier.
-        // Exemple : /download?file=../../.env
-        return response()->download(storage_path('app/public/' . $file));
+        // Correction VULN-06 (path traversal, CWE-22). Trois barrières :
+        //   1. basename() retire toute composante de chemin ("../../.env" -> ".env") ;
+        //   2. la liste blanche n'accepte que des noms connus à l'avance ;
+        //   3. Storage::disk('public') confine la lecture à storage/app/public,
+        //      au lieu de construire un chemin absolu par concaténation.
+        $file = basename($requested);
+
+        abort_unless(in_array($file, self::DOWNLOADABLE_FILES, true), 404);
+        abort_unless(Storage::disk('public')->exists($file), 404);
+
+        return Storage::disk('public')->download($file);
     }
 }
