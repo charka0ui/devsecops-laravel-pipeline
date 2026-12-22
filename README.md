@@ -41,7 +41,7 @@ flowchart LR
 |---|---|---|---|
 | 1 | **Gitleaks** | Détection de secrets | Tout l'historique git (un secret supprimé reste dans les anciens commits) |
 | 2 | **Semgrep** | SAST (analyse statique) | 5 règles Laravel écrites pour ce projet + règles communautaires PHP |
-| 3 | **composer audit** + **Trivy fs** | SCA (dépendances) | `composer.lock` comparé aux bases d'avis de sécurité (CVE) |
+| 3 | **composer audit** + **Trivy fs** | SCA (dépendances) | `composer.lock` comparé aux bases d'avis ; Trivy bloque sur HIGH/CRITICAL, composer audit fournit l'inventaire complet |
 | 4 | **Trivy config / image** | Sécurité du conteneur | Mauvaises configurations du Dockerfile, CVE des paquets de l'image |
 | 5 | **OWASP ZAP** | DAST (analyse dynamique) | Scan passif de l'application démarrée dans le conteneur |
 | 6 | **Trivy sbom** | Nomenclature logicielle | Inventaire CycloneDX de toutes les dépendances, publié comme artefact |
@@ -144,6 +144,38 @@ Le fichier front-end contenait **cinq** valeurs sensibles. Gitleaks en a signal�
 `admin_password: "zc7EERPXJ7ZX1H"` est passé sous le seuil d'entropie de la règle générique.
 La règle Semgrep maison `frontend-hardcoded-secret`, qui raisonne sur le **nom de la variable** et non sur l'entropie,
 l'a détectée. C'est l'intérêt concret d'empiler des analyseurs dont les angles morts ne se recouvrent pas.
+
+## Ce que le pipeline a trouvé et qu'on ne peut pas corriger
+
+La remédiation de la phase 2 a fait remonter un constat que l'échec permanent du
+pipeline masquait jusque-là : **l'application tourne sur un socle en fin de vie.**
+
+`laravel/framework` a été monté à `^10.48.23`, ce qui corrige CVE-2024-52301.
+Mais la dernière version de la branche, `10.50.5`, porte encore trois avis HIGH :
+
+| Avis | Corrigé dans |
+|---|---|
+| CVE-2026-142610 — épuisement de ressources par validation numérique | 12.74.0, 13.44.1 |
+| CVE-2026-142612 — déni de service via corps JSON forgé | 12.74.0, 13.38.0 |
+| GHSA-5vg9-5847-vvmq — injection CRLF dans la règle de validation e-mail | 12.60.0, 13.10.0 |
+
+Aucune version 10.x dans la colonne de droite, et il n'y en aura jamais : les
+correctifs de sécurité de Laravel 10 se sont arrêtés le **4 février 2025**.
+
+Ces trois avis font donc l'objet d'une **acceptation de risque datée**, consignée
+dans [`docs/EXCEPTIONS.md`](docs/EXCEPTIONS.md) et appliquée par
+[`.trivyignore.yaml`](.trivyignore.yaml) : une entrée par avis, chacune avec sa
+justification et une **date d'expiration au 28/02/2027**. Passé cette date, Trivy
+cesse de les ignorer et le pipeline redevient rouge de lui-même.
+
+La remédiation réelle est la migration vers Laravel 13 — phase 3, prévue en
+janvier 2027. Elle implique aussi PHP 8.2 → 8.4 et la restructuration du
+squelette introduite par Laravel 11.
+
+> Rien n'a été mis en sourdine en bloc. Baisser le seuil à CRITICAL, ou ignorer
+> le paquet en entier, aurait masqué du même coup tous les futurs avis HIGH.
+> L'exception est posée avis par avis : un nouvel avis sur `laravel/framework`
+> fera toujours échouer le pipeline.
 
 ## SBOM — nomenclature logicielle
 

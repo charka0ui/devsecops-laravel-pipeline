@@ -230,7 +230,37 @@ Ces mesures datent de la phase 1 et sont conservées.
 
 ---
 
-## 11. Limites connues
+## 11. Exceptions datées plutôt que seuil abaissé
+
+La phase 2 a buté sur trois avis HIGH de `laravel/framework` dont les correctifs
+n'existent que dans les branches 12.x et 13.x. Laravel 10 étant en fin de vie
+depuis le 4 février 2025, aucune montée de version dans la branche ne les corrige.
+
+Trois façons de rendre le pipeline vert, dont deux mauvaises :
+
+| Option | Effet | Retenue |
+|---|---|---|
+| Abaisser le seuil de blocage à CRITICAL | Masque ces trois avis **et tous les futurs HIGH**, y compris corrigeables | Non |
+| Ignorer le paquet `laravel/framework` | Même problème à l'échelle d'un composant | Non |
+| Exception datée, avis par avis | Ne masque que ces trois identifiants, et seulement jusqu'au 28/02/2027 | **Oui** |
+
+La troisième est la seule qui conserve la protection. Chaque entrée de
+`.trivyignore.yaml` porte une justification et une date ; le registre complet,
+avec l'évaluation du risque résiduel, est dans `docs/EXCEPTIONS.md`.
+
+L'essentiel est la date. Une exception sans échéance est une suppression
+déguisée : plus personne n'y revient. Avec `expired_at`, Trivy rouvre le sujet
+tout seul le 28/02/2027 — un mois après la migration prévue, de sorte qu'un
+glissement se signale de lui-même.
+
+`composer audit` a été repositionné en inventaire informatif pour une raison
+distincte : il n'a pas de seuil de sévérité et échoue sur le moindre avis LOW.
+Garder une barrière qui ne sait pas distinguer un déni de service d'une
+dépendance abandonnée, c'est garantir qu'on finira par l'ignorer.
+
+---
+
+## 12. Limites connues
 
 - L'application reste une **démonstration** : pas d'authentification, pas de
   CSRF sur les formulaires, pas de limitation de débit. Le projet porte sur la
@@ -243,3 +273,6 @@ Ces mesures datent de la phase 1 et sont conservées.
   rôle du SAST, et au-delà, de la revue humaine.
 - Le SBOM décrit les dépendances **PHP**. Les paquets système de l'image sont
   couverts séparément par `trivy image`.
+- Le socle applicatif est **en fin de vie** (Laravel 10, correctifs arrêtés le
+  04/02/2025). C'est la limite la plus importante du projet, et la seule qui ne
+  se corrige pas par un commit : voir `docs/EXCEPTIONS.md` et la phase 3.
