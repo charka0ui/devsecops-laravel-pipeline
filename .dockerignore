@@ -6,3 +6,7 @@ database/database.sqlite
 storage/logs/*
 *.sarif
 reports/
+.env
+.env.*
+!.env.example
+*.sqlite

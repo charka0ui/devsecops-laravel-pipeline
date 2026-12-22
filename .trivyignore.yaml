@@ -1,0 +1,55 @@
+# Registre d'exceptions Trivy — acceptations de risque datées.
+#
+# Chaque entrée ci-dessous est une vulnérabilité RÉELLE, non corrigée, dont on
+# accepte temporairement le risque faute de correctif applicable. Ce n'est pas
+# une mise en sourdine : chaque exception porte une justification et une date
+# d'expiration. Passé cette date, Trivy cesse de l'ignorer et le pipeline
+# redevient rouge — c'est voulu.
+#
+# Cause commune aux trois entrées
+# -------------------------------
+# L'application tourne sur laravel/framework 10.x. Les correctifs de ces trois
+# avis n'existent QUE dans les branches 12.x et 13.x. Laravel 10 ne recevra
+# jamais ces correctifs : ses correctifs de sécurité se sont arrêtés le
+# 4 février 2025 (https://laravel.com/docs/10.x/releases#support-policy).
+#
+# La seule remédiation réelle est donc la migration vers Laravel 13 (phase 3),
+# qui implique aussi PHP 8.2 -> 8.4 et la restructuration du squelette
+# introduite par Laravel 11. Elle est planifiée pour janvier 2027 et documentée
+# dans docs/EXCEPTIONS.md.
+#
+# Pourquoi accepter plutôt que bloquer en attendant
+# -------------------------------------------------
+# Les trois avis sont des dénis de service ou des injections exploitables via
+# des entrées utilisateur, sur une application de démonstration qui n'est
+# déployée nulle part, ne traite aucune donnée réelle et dont le README
+# interdit explicitement la mise en ligne. Le risque résiduel est donc faible,
+# alors que le coût d'un pipeline rouge permanent est élevé : une alerte que
+# l'on ne peut pas traiter finit par être ignorée, et ce sont les suivantes,
+# légitimes, qui passent inaperçues.
+
+vulnerabilities:
+  - id: CVE-2026-142610
+    statement: >-
+      Numeric validation can exhaust resources via extreme exponent input
+      (HIGH). Corrigé en 12.74.0 / 13.44.1 uniquement : aucun correctif en 10.x,
+      branche en fin de vie depuis le 04/02/2025. Déni de service sur une
+      application de démonstration non déployée. Remédiation réelle : migration
+      Laravel 13 (phase 3, janvier 2027).
+    expired_at: 2027-02-28
+
+  - id: CVE-2026-142612
+    statement: >-
+      Denial of service via crafted JSON request body (HIGH). Corrigé en
+      12.74.0 / 13.38.0 uniquement : aucun correctif en 10.x. L'application
+      n'expose aucun point d'entrée JSON. Remédiation réelle : migration
+      Laravel 13 (phase 3, janvier 2027).
+    expired_at: 2027-02-28
+
+  - id: GHSA-5vg9-5847-vvmq
+    statement: >-
+      CRLF injection in the default email validation rule (HIGH). Corrigé en
+      12.60.0 / 13.10.0 uniquement : aucun correctif en 10.x. L'application ne
+      comporte aucun formulaire validant une adresse e-mail ni aucun envoi de
+      courrier. Remédiation réelle : migration Laravel 13 (phase 3, janvier 2027).
+    expired_at: 2027-02-28
